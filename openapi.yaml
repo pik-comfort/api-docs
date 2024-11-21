@@ -1,0 +1,2001 @@
+openapi: 3.1.0
+info:
+  title: API личного кабинета ПИК-Комфорт
+  version: 0.1.0
+  termsOfService: https://pik-comfort.github.io/api-docs/#usage
+  description: |
+    ПИК-Комфорт разрешает разработчикам использовать описанные методы API в своих приложениях.
+    Действуйте с согласия жителя, в пределах его прав и с соблюдением пользовательского соглашения.
+
+    С помощью API можно добавить в приложение вход в личный кабинет и работу с заявками. Житель
+    выбирает лицевой счёт, отправляет заявку с фотографиями, переписывается с управляющей компанией
+    и оценивает результат.
+
+    В примерах используются вымышленные данные. Вместо значений в двойных фигурных скобках
+    подставляйте данные текущего запроса.
+
+    Отправляйте запросы по HTTPS. Для защищённых операций используйте заголовок
+    `Authorization: Bearer {{access}}`. При скачивании файла передавайте токен в параметре `token`
+    в строке запроса. Не записывайте в журналы телефоны, пароли, коды,
+    токены, адреса скачивания и тела ответов с персональными данными.
+
+    В `User-Agent` укажите название, версию приложения и платформу.
+    Для запросов к API рекомендуем `Cache-Control: no-cache, no-store`.
+    Передавайте JSON в UTF-8. В формах записывайте логические значения как `true`
+    и `false`. Для каждого элемента массива повторяйте ключ. Не передавайте
+    необязательные поля без значения.
+
+    Ответ может содержать дополнительные поля. Отдельные значения могут отсутствовать
+    или быть равны `null`. Для следующей страницы передайте `page_next`
+    в параметре `page`. Значение `page_next: null` означает конец списка.
+
+    Если связь оборвалась во время изменения данных, сначала проверьте результат.
+    Автоматический повтор может продублировать действие. Это относится и к GET,
+    который отмечает просмотр заявок по счёту.
+externalDocs:
+  description: Руководство по работе с заявками жителей
+  url: https://pik-comfort.github.io/api-docs/
+servers:
+  - url: https://resident-cabinet-back.pik-software.ru
+    description: Личный кабинет ПИК-Комфорт
+security:
+  - bearerAuth: []
+tags:
+  - name: Вход
+    description: Определение способа входа, получение токенов и обновление сеанса.
+  - name: Соглашение
+    description: Проверка и принятие пользовательского соглашения.
+  - name: Счета
+    description: Счета жителя, помещения и дома.
+  - name: Категории
+    description: Справочник категорий для создания заявки.
+  - name: Заявки
+    description: Заявки жителя, переписка и этапы выполнения работ.
+  - name: Вложения
+    description: Загрузка и скачивание файлов.
+  - name: Оценка
+    description: Причины оценки, отправка отзыва и отметка об оценке в заявке.
+
+paths:
+  /check-status/:
+    get:
+      tags: [Вход]
+      operationId: getLoginMethod
+      summary: Узнать способ входа
+      description: |
+        Передайте номер телефона, который ввёл житель. При `auth: password` предложите войти по
+        паролю, при `auth: sms` — по коду из СМС. Если `auth` равно `null`, у этого номера нет
+        учётной записи. Предложите проверить номер и не запрашивайте код.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - name: phone
+          in: query
+          required: true
+          description: Номер телефона из 11 цифр с кодом страны, без знака плюса и разделителей. Первая цифра — 7.
+          schema:
+            $ref: '#/components/schemas/Phone'
+          example: '70000000000'
+      responses:
+        '200':
+          description: Способ входа для указанного номера.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginMethod'
+              examples:
+                password:
+                  summary: Вход по паролю
+                  value: {auth: password}
+                sms:
+                  summary: Вход по СМС
+                  value: {auth: sms}
+                unregistered:
+                  summary: Учётная запись отсутствует
+                  value: {auth: null}
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /captcha/:
+    get:
+      tags: [Вход]
+      operationId: getCaptchaPage
+      summary: Открыть страницу капчи
+      description: |
+        Перед запросом СМС покажите жителю страницу капчи. Откройте её без заголовков API. После
+        проверки страница передаст приложению токен через функцию обратного вызова. Токен действует
+        на один запрос кода. Перед повторной отправкой покажите капчу заново.
+      security: []
+      responses:
+        '200':
+          description: Веб-страница с интерактивной проверкой.
+          content:
+            text/html:
+              schema:
+                type: string
+        default:
+          description: Страница проверки недоступна.
+
+  /request-sms-password/:
+    post:
+      tags: [Вход]
+      operationId: requestSmsCode
+      summary: Запросить код входа по СМС
+      description: |
+        Передайте номер телефона и токен, который приложение получило после прохождения капчи. Если
+        житель попросит выслать код ещё раз, дождитесь окончания интервала и снова покажите капчу.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SmsRequest'
+            example:
+              phone: '70000000000'
+              token: '{{captcha_token}}'
+      responses:
+        '200':
+          description: Запрос кода принят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsResult'
+              example: {ttl: 60}
+        '400':
+          description: Проверьте номер телефона и предложите жителю ещё раз пройти капчу.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '406':
+          description: Повторно запросить код пока нельзя. В `timeout` указано, сколько секунд осталось ждать.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {timeout: 40}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/token-jwt/:
+    post:
+      tags: [Вход]
+      operationId: login
+      summary: Войти в личный кабинет
+      description: |
+        Передайте номер телефона и ровно одно поле — `code` или `password`. Код передавайте строкой
+        с ведущими нулями, пароль — со всеми введёнными пробелами. Продолжайте работу с личным
+        кабинетом только после получения обоих токенов.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              sms:
+                summary: По коду из СМС
+                value:
+                  phone: '70000000000'
+                  code: '000123'
+              password:
+                summary: По паролю
+                value:
+                  phone: '70000000000'
+                  password: '{{password}}'
+      responses:
+        '200':
+          $ref: '#/components/responses/TokenPair'
+        '400':
+          description: Предложите жителю проверить номер телефона. Если он входит по СМС, проверьте код и срок его действия. При входе по паролю предложите ввести пароль ещё раз.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                detail:
+                  non_field_errors:
+                    - code: authorization
+                      message: Невозможно войти с указанными данными.
+        '401':
+          description: Вход не выполнен. Предложите жителю проверить свои данные.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: no_active_account}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/token-jwt/refresh/:
+    post:
+      tags: [Вход]
+      operationId: refreshTokens
+      summary: Обновить пару токенов
+      description: |
+        Для обновления передайте прежний `access` в заголовке `Authorization` и `refresh` из той же
+        пары в теле запроса. Если несколько запросов одновременно вернули 401, обновите токены один
+        раз. Замените оба значения вместе. Если сервер отклонил токен обновления, предложите жителю
+        войти заново.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+            example: {refresh: '{{refresh}}'}
+      responses:
+        '200':
+          $ref: '#/components/responses/TokenPair'
+        '401':
+          description: Не удалось обновить токены. Требуется повторный вход.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v1/user-list/:
+    get:
+      tags: [Соглашение]
+      operationId: getUserAgreement
+      summary: Проверить статус пользовательского соглашения
+      description: |
+        Проверьте `results[0].agreement`. Если соглашение есть, но `accepted` не равно `true`,
+        покажите жителю его название и ссылку на документ.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+      responses:
+        '200':
+          description: Данные пользователя и статус соглашения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+              example:
+                count: 1
+                page: 1
+                pages: 1
+                page_size: 20
+                page_next: null
+                page_previous: null
+                results:
+                  - agreement:
+                      _uid: agreement-1
+                      name: Пользовательское соглашение
+                      file_link: https://example.org/agreement.pdf
+                      accepted: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v1/user-list/accept-user-agreement/:
+    post:
+      tags: [Соглашение]
+      operationId: acceptUserAgreement
+      summary: Принять пользовательское соглашение
+      description: |
+        Отправляйте запрос только после того, как житель прочитал показанный документ и явно
+        согласился. Передайте идентификатор именно этого соглашения.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptAgreementRequest'
+            example: {agreement_id: agreement-1}
+      responses:
+        '2XX':
+          description: Согласие принято. Чтобы проверить результат, ещё раз запросите данные пользователя.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v25/aggregate/dashboard/:
+    get:
+      tags: [Счета]
+      operationId: getDashboard
+      summary: Получить сводку по счетам
+      description: |
+        Покажите счета из `accounts` и сохраните `_uid` выбранного счёта для следующих запросов.
+        Перед созданием заявки проверьте `is_active`.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+      responses:
+        '200':
+          description: Сводка пользователя со списком доступных счетов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                _uid: user-1
+                accounts:
+                  - _uid: account-1
+                    number: '0000000001'
+                    role: 0
+                    is_active: true
+                    is_reserved: false
+                    tickets_are_viewed: false
+                    address: г. Примерск, ул. Образцовая, д. 1
+                    premise_number: '12'
+                    building:
+                      _uid: building-1
+                      address: г. Примерск, ул. Образцовая, д. 1
+                  - _uid: account-2
+                    _type: virtualaccount
+                    number: null
+                    is_active: true
+                    tickets_are_viewed: true
+                    address: г. Примерск, ул. Образцовая, д. 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v25/aggregate/accounts/{uid}/:
+    get:
+      tags: [Счета]
+      operationId: getAccount
+      summary: Получить карточку счёта
+      description: |
+        Передайте `_uid` выбранного счёта из сводки. Адрес в карточке есть в `address_formats` и
+        данных дома. Если нужен адрес счёта одной строкой, возьмите `address` из сводки.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/AccountUid'
+        - name: filter_house_meters
+          in: query
+          required: true
+          description: Включите фильтр общедомовых приборов учёта.
+          schema:
+            type: boolean
+            const: true
+          example: true
+      responses:
+        '200':
+          description: Карточка выбранного счёта с данными помещения и дома.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                _uid: account-1
+                number: '0000000001'
+                is_active: true
+                address_formats:
+                  all: г. Примерск, ул. Образцовая, д. 1
+                  street_only: ул. Образцовая
+                premise:
+                  _uid: premise-12
+                  number: '12'
+                  user_premise_name: Квартира
+                building:
+                  _uid: building-1
+                  address: г. Примерск, ул. Образцовая, д. 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v25/aggregate/accounts/{uid}/tickets-mark-viewed/:
+    get:
+      tags: [Счета]
+      operationId: markAccountTicketsViewed
+      summary: Отметить просмотр изменений по счёту
+      description: |
+        **Этот GET изменяет данные.** Если житель открыл список заявок и `tickets_are_viewed` равно
+        `false`, отметьте просмотр изменений по счёту. Не отправляйте запрос при предварительной
+        загрузке, не кэшируйте и не повторяйте автоматически после сетевого сбоя.
+
+        Просмотр отдельной заявки отмечайте через `PATCH /api/v6/ticket-list/{uid}/`.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/AccountUid'
+      responses:
+        '2XX':
+          description: Отметка просмотра по счёту принята. Тело ответа может отсутствовать.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v1/user-classifier-list/:
+    get:
+      tags: [Категории]
+      operationId: listClassifiers
+      summary: Получить категории заявок
+      description: |
+        Загрузите все страницы плоского списка категорий. У корневых узлов `parent` равно `null`, а
+        `level` равно 1. В `parent` дочернего узла находится `_uid` родителя. Для заявки выберите
+        категорию без дочерних узлов. Поле `is_entrance_required` показывает, нужно ли указать
+        подъезд.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+        - $ref: '#/components/parameters/NextPage'
+      responses:
+        '200':
+          description: Страница плоского списка категорий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassifierPage'
+              example:
+                count: 2
+                page: 1
+                pages: 1
+                page_size: 20
+                page_next: null
+                page_previous: null
+                results:
+                  - _uid: category-1
+                    name: Освещение
+                    parent: null
+                    level: 1
+                    is_entrance_required: false
+                  - _uid: category-2
+                    name: Освещение в подъезде
+                    parent: category-1
+                    level: 2
+                    is_entrance_required: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v6/ticket-list/:
+    get:
+      tags: [Заявки]
+      operationId: listTickets
+      summary: Получить заявки по счёту
+      description: |
+        Передайте ровно один идентификатор счёта. Если `_type: virtualaccount`, используйте
+        `virtual_account_id`, для остальных счетов — `account_id`. Значение должно совпадать с
+        `X-Account-Uid`.
+
+        Запрашивайте активные и закрытые заявки отдельно. При переходе на следующую страницу
+        сохраняйте счёт, фильтр и размер страницы.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - name: account_id
+          in: query
+          description: Идентификатор счёта, у которого `_type` не равен `virtualaccount`. Не передавайте вместе с `virtual_account_id`.
+          schema:
+            $ref: '#/components/schemas/Uid'
+          example: account-1
+        - name: virtual_account_id
+          in: query
+          description: "Идентификатор счёта с типом `_type: virtualaccount`. Не передавайте вместе с `account_id`."
+          schema:
+            $ref: '#/components/schemas/Uid'
+          example: account-2
+        - name: is_active
+          in: query
+          required: true
+          description: Передайте `true` для активных заявок или `false` для закрытых.
+          schema:
+            type: boolean
+          example: true
+        - name: page
+          in: query
+          required: true
+          description: Начните с 1, затем передавайте значение `page_next`.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+        - name: page_size
+          in: query
+          required: true
+          description: Число заявок на странице.
+          schema:
+            type: integer
+            minimum: 1
+          example: 10
+      responses:
+        '200':
+          description: Страница заявок по выбранному счёту.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketPage'
+              example:
+                count: 1
+                page: 1
+                pages: 1
+                page_size: 10
+                page_next: null
+                page_previous: null
+                results:
+                  - _uid: ticket-1
+                    number: '000123'
+                    status: 200
+                    local_status:
+                      name: Принята
+                      mapping_name: ticket_accepted
+                    classifier_id: category-2
+                    classifier_name: Освещение в подъезде
+                    description: На первом этаже не горит лампа у лифта.
+                    created: '2026-01-14T12:45:13.123456'
+                    updated: '2026-01-14T12:46:00.000000'
+                    last_status_changed: '2026-01-14T12:45:13.123456'
+                    is_viewed: false
+                    is_liked: null
+                    is_commentable: true
+                    is_returnable: false
+                    attachments:
+                      - uid: file-1
+                        name: lamp.jpg
+                        content_type: image/jpeg
+                    comments: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Запрошенной страницы может не быть. Завершите загрузку списка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+    post:
+      tags: [Заявки]
+      operationId: createTicket
+      summary: Создать заявку
+      description: |
+        Выберите активный счёт (`is_active: true`) и категорию без дочерних узлов. При создании
+        заявки проверьте **номер счёта**. Если `number` заполнен, передайте `_uid` счёта в
+        `account_id`. Если номер пуст, используйте `virtual_account_id`. Указывайте ровно одно из
+        этих полей.
+
+        В `technical_data` передайте название категории. Добавляйте `entrance` только при
+        `is_entrance_required: true`. Каждый файл загрузите до создания заявки и повторите ключ для
+        каждого вложения, например `attachment_ids=file-1&attachment_ids=file-2`. Если файлов нет,
+        не передавайте этот ключ.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateTicketRequest'
+            encoding:
+              attachment_ids:
+                style: form
+                explode: true
+            examples:
+              withFiles:
+                summary: Счёт с номером, приложены две фотографии
+                value:
+                  account_id: account-1
+                  classifier_id: category-2
+                  technical_data: Освещение в подъезде
+                  description: На первом этаже не горит лампа у лифта.
+                  entrance: '3'
+                  attachment_ids: [file-1, file-2]
+              noNumber:
+                summary: Счёт без номера, подъезд неизвестен
+                value:
+                  virtual_account_id: account-2
+                  classifier_id: category-2
+                  technical_data: Освещение в подъезде
+                  description: Перегорела лампа над входом.
+                  entrance: Не указан
+      responses:
+        '2XX':
+          description: Заявка принята. Если тело ответа пустое, обновите список заявок.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                _uid: ticket-1
+                number: '000123'
+                status: 200
+                classifier_id: category-2
+                description: На первом этаже не горит лампа у лифта.
+                attachments:
+                  - {uid: file-1, name: lamp.jpg, content_type: image/jpeg}
+                  - {uid: file-2, name: entrance.jpg, content_type: image/jpeg}
+                comments: []
+        '400':
+          description: Проверьте поля заявки. Код `ticket_limit_per_day_exceeded` означает, что житель исчерпал дневной лимит заявок.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                detail:
+                  non_field_errors:
+                    - code: ticket_limit_per_day_exceeded
+                      message: Достигнут дневной лимит заявок.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v6/ticket-list/{uid}/:
+    patch:
+      tags: [Заявки]
+      operationId: markTicketViewed
+      summary: Отметить просмотр заявки
+      description: |
+        Если у заявки `is_viewed` равно `false`, отметьте просмотр после того, как житель открыл
+        её. Запрос отмечает только эту заявку.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/TicketUid'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkViewedRequest'
+            example: {is_viewed: true}
+      responses:
+        '2XX':
+          description: Отметка принята. Тело ответа может отсутствовать.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example: {_uid: ticket-1, is_viewed: true}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v4/ticketcomment-list/:
+    post:
+      tags: [Заявки]
+      operationId: addTicketComment
+      summary: Добавить комментарий к заявке
+      description: |
+        Если у заявки `is_commentable` равно `true`, предложите жителю написать ответ. В форме
+        самого комментария передайте `is_commentable=false` и `sender=client`. Текст обязателен.
+        Для каждого загруженного файла повторите ключ `attachment_ids`. Если вложений нет,
+        пропустите этот ключ. После отправки обновите заявку и снова проверьте, можно ли ответить.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
+            encoding:
+              attachment_ids:
+                style: form
+                explode: true
+            example:
+              ticket: ticket-1
+              text: Прикладываю снимок со стороны лестницы.
+              attachment_ids: [file-3]
+              is_commentable: false
+              sender: client
+      responses:
+        '2XX':
+          description: Комментарий принят. Обновите список заявок, чтобы увидеть его в переписке.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketComment'
+              example:
+                _uid: comment-1
+                text: Прикладываю снимок со стороны лестницы.
+                sender: client
+                source_created: '2026-01-14T13:00:00'
+                attachments:
+                  - uid: file-3
+                    name: stairs.jpg
+                    content_type: image/jpeg
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v1/ticketlocalstatus-list/:
+    get:
+      tags: [Заявки]
+      operationId: listTicketStatuses
+      summary: Получить этапы выполнения заявки
+      description: |
+        Передайте `_uid` заявки в `ticket_id`. Сопоставьте текущий `local_status` заявки с
+        элементами списка по `mapping_name`, чтобы показать этап работ. В списке могут быть и
+        будущие этапы.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - name: ticket_id
+          in: query
+          required: true
+          description: Идентификатор заявки.
+          schema:
+            $ref: '#/components/schemas/Uid'
+          example: ticket-1
+        - $ref: '#/components/parameters/NextPage'
+      responses:
+        '200':
+          description: Страница списка этапов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusPage'
+              example:
+                count: 2
+                page: 1
+                pages: 1
+                page_size: 20
+                page_next: null
+                page_previous: null
+                results:
+                  - _uid: stage-1
+                    name: Принята
+                    mapping_name: ticket_accepted
+                  - _uid: stage-2
+                    name: В работе
+                    mapping_name: ticket_in_work
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v6/ticket-list/{uid}/close/:
+    patch:
+      tags: [Заявки]
+      operationId: closeTicket
+      summary: Подтвердить выполнение работ
+      description: |
+        Предлагайте подтвердить выполнение, только если заявка ещё не оценена (`is_liked: null`) и
+        выполнено одно из условий.
+
+        - Статус равен 202, а `is_returnable` равно `false`.
+        - Статус равен 202 или 204, `is_returnable` равно `true`, а `local_status.mapping_name` отличается от `ticket_closed` и `ticket_canceled`.
+
+        После подтверждения жителем передайте в теле числовой статус заявки 204. Перед оценкой
+        получите обновлённые даты заявки.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/TicketUid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseTicketRequest'
+            example: {status: 204}
+      responses:
+        '2XX':
+          description: Подтверждение принято. Если тело ответа пустое, обновите список заявок.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                _uid: ticket-1
+                number: '000123'
+                status: 204
+                local_status: {name: Закрыта, mapping_name: ticket_closed}
+                classifier_id: category-2
+                created: '2026-01-14T12:45:13.123456'
+                updated: '2026-01-15T09:05:00.000000'
+                last_status_changed: '2026-01-15T09:05:00.000000'
+                is_returnable: false
+                is_liked: null
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v6/ticket-list/{uid}/return/:
+    patch:
+      tags: [Заявки]
+      operationId: returnTicket
+      summary: Вернуть заявку в работу
+      description: |
+        Предлагайте вернуть заявку в работу, только если статус равен 202 или 204, `is_liked` равно
+        `null`, `is_returnable` равно `true`, а `local_status.mapping_name` отличается от
+        `ticket_closed` и `ticket_canceled`.
+
+        Попросите жителя описать причину. Передайте `attachment_ids` как массив JSON, включая
+        пустой массив `[]`, если файлов нет.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/TicketUid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnTicketRequest'
+            examples:
+              withoutFiles:
+                summary: Возврат без вложений
+                value:
+                  text: После замены лампа снова погасла.
+                  attachment_ids: []
+              withFiles:
+                summary: Возврат с фотографией
+                value:
+                  text: Лампа у лифта всё ещё не работает.
+                  attachment_ids: [file-4]
+      responses:
+        '2XX':
+          description: Возврат принят. Если тело ответа пустое, обновите список заявок.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                _uid: ticket-1
+                local_status: {name: В работе, mapping_name: ticket_returned}
+                is_returnable: false
+        '400':
+          description: Проверьте поля запроса и возможность возврата заявки в работу. Число возвратов может быть ограничено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /attachment-file/file-upload/:
+    post:
+      tags: [Вложения]
+      operationId: uploadAttachment
+      summary: Загрузить файл
+      description: |
+        Отправляйте по одному файлу в части `file`, указав имя в `filename`. Получите `uid` каждого
+        файла и передайте его в `attachment_ids` при создании заявки, добавлении комментария или
+        возврате в работу.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/CurrentAccount'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '2XX':
+          description: Файл загружен. Для привязки к заявке нужен идентификатор `uid`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadedFile'
+              example:
+                uid: file-1
+                name: lamp.jpg
+                content_type: image/jpeg
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /attachments/{uid}:
+    get:
+      tags: [Вложения]
+      operationId: downloadAttachment
+      summary: Скачать вложение
+      description: |
+        Передайте действующий `access` в параметре запроса `token`. Не добавляйте `Authorization`
+        или другие заголовки API. После `uid` в пути нет завершающего слеша.
+
+        Скачивайте файл внутри приложения. Не сохраняйте адрес с токеном и не передавайте его
+        другим приложениям. Отключите перенаправления. После ответа 401 получите актуальный токен и
+        сформируйте адрес заново.
+      security:
+        - attachmentToken: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          description: Идентификатор вложения `uid`. Если он отсутствует, используйте `_uid`.
+          schema:
+            $ref: '#/components/schemas/Uid'
+          example: file-1
+      responses:
+        '200':
+          description: Байты файла. Тип содержимого зависит от вложения.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Требуется действующий токен доступа в параметре `token`.
+        default:
+          description: Не удалось скачать вложение.
+
+  /api/v1/rating-comment-list/:
+    get:
+      tags: [Оценка]
+      operationId: listRatingReasons
+      summary: Получить варианты причин оценки
+      description: |
+        Передайте `classifier_id` заявки. Если у неё нет категории, пропустите запрос и предложите
+        жителю написать комментарий. Из справочника показывайте только те причины, у которых `rate`
+        совпадает с оценкой.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - name: classifier_id
+          in: query
+          required: true
+          description: Идентификатор категории заявки.
+          schema:
+            $ref: '#/components/schemas/Uid'
+          example: category-2
+        - $ref: '#/components/parameters/NextPage'
+      responses:
+        '200':
+          description: Страница вариантов для заданной категории.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingReasonPage'
+              example:
+                count: 2
+                page: 1
+                pages: 1
+                page_size: 20
+                page_next: null
+                page_previous: null
+                results:
+                  - _uid: reason-1
+                    name: Быстро выполнили
+                    rate: 5
+                  - _uid: reason-2
+                    name: Долго ждал
+                    rate: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v1/ticket-rating-list/:
+    post:
+      tags: [Оценка]
+      operationId: submitTicketRating
+      summary: Отправить оценку и комментарий
+      description: |
+        **Шаг 1 из 2.** Предложите оценить закрытую заявку со `status: 204` и `is_liked: null`.
+        Перед показом формы рекомендуем проверять, что с каждой из доступных дат
+        `last_status_changed` и `updated` прошло меньше четырёх суток. Если даты некорректны или
+        обе отсутствуют, обновите сведения о заявке.
+
+        Передайте номер заявки `number`. Для причины из справочника укажите её название и
+        идентификатор. Для собственного текста не передавайте `rating_comment_id`. После успешной
+        отправки выполните `PATCH /api/v6/ticket-list/{uid}/rate/` для той же заявки и счёта.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingRequest'
+            examples:
+              selectedReason:
+                summary: Вариант из справочника
+                value:
+                  number: '000123'
+                  classifier_id: category-2
+                  classifier_name: empty
+                  building_id: building-1
+                  building_address: г. Примерск, ул. Образцовая, д. 1
+                  created: '2026-01-14T12:45:13.123456'
+                  closed: '2026-01-15T09:05:00.000000'
+                  rated: '2026-01-15T09:08:12.000789'
+                  rate: 5
+                  comment: Быстро выполнили
+                  is_returned: true
+                  rating_comment_id: reason-1
+              freeText:
+                summary: Собственный комментарий
+                value:
+                  number: '000123'
+                  classifier_id: category-2
+                  classifier_name: empty
+                  building_id: building-1
+                  building_address: г. Примерск, ул. Образцовая, д. 1
+                  created: '2026-01-14T12:45:13.123456'
+                  closed: '2026-01-15T09:05:00.000000'
+                  rated: '2026-01-15T09:08:12.000789'
+                  rate: 3
+                  comment: Лампу заменили, но пришлось долго ждать.
+                  is_returned: true
+      responses:
+        '2XX':
+          description: Оценка принята. Переходите ко второму шагу, даже если тело ответа пустое.
+        '400':
+          description: Проверьте данные запроса. Одна из возможных причин отказа — заявка уже оценена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+  /api/v6/ticket-list/{uid}/rate/:
+    patch:
+      tags: [Оценка]
+      operationId: markTicketRated
+      summary: Отметить результат оценки в заявке
+      description: |
+        **Шаг 2 из 2.** После успешной отправки оценки подставьте `_uid` той же заявки в путь. Для
+        4 и 5 баллов передайте `is_liked=true`, для 1, 2 и 3 — `is_liked=false`. Если запрос
+        завершился ошибкой, обновите заявку. Не отправляйте оценку повторно через
+        `POST /api/v1/ticket-rating-list/`.
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/UserMetadata'
+        - $ref: '#/components/parameters/AccountHeader'
+        - $ref: '#/components/parameters/TicketUid'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkRatedRequest'
+            examples:
+              positive:
+                summary: Четыре или пять баллов
+                value: {is_liked: true}
+              other:
+                summary: От одного до трёх баллов
+                value: {is_liked: false}
+      responses:
+        '2XX':
+          description: Отметка принята. Тело ответа может отсутствовать.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example: {_uid: ticket-1, status: 204, is_liked: true}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/RequestError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: В заголовке `Authorization` передавайте токен `access` по схеме Bearer. Используйте токен, полученный при входе или при последнем обновлении сеанса.
+    attachmentToken:
+      type: apiKey
+      in: query
+      name: token
+      description: Только для скачивания вложений. Передавайте `access` без префикса `Bearer`.
+
+  parameters:
+    Source:
+      name: X-Source
+      in: header
+      description: Платформа, на которой работает приложение.
+      schema:
+        type: string
+      example: android
+    UserMetadata:
+      name: X-User-Meta-Data
+      in: header
+      description: |
+        Передавайте данные приложения и устройства строкой JSON. Все значения записывайте строками.
+        В `appVersionCode` и `appVersionName` укажите номер сборки и версию приложения, в `OS` и
+        `osVersion` — платформу и её версию, в `userTimezone` — смещение относительно UTC в
+        минутах. Для Android в `osVersion` передавайте уровень API.
+      schema:
+        type: string
+      example: '{"appType":"MobileApp","appVersionCode":"1","appVersionName":"1.0","device":"Example Model (1080x1920)","OS":"Android","osVersion":"34","userTimezone":"180"}'
+    CurrentAccount:
+      name: X-Account-Uid
+      in: header
+      description: Укажите `_uid` текущего счёта, если житель уже выбрал счёт.
+      schema:
+        $ref: '#/components/schemas/Uid'
+      example: account-1
+    AccountHeader:
+      name: X-Account-Uid
+      in: header
+      description: |
+        Передавайте `_uid` счёта, к которому относится действие или заявка. Значение должно
+        совпадать со счётом в пути, параметрах или теле запроса, даже если житель переключился на
+        другой счёт.
+      schema:
+        $ref: '#/components/schemas/Uid'
+      example: account-1
+    AccountUid:
+      name: uid
+      in: path
+      required: true
+      description: Идентификатор счёта `accounts[]._uid` из сводки.
+      schema:
+        $ref: '#/components/schemas/Uid'
+      example: account-1
+    TicketUid:
+      name: uid
+      in: path
+      required: true
+      description: Идентификатор заявки `_uid` из списка заявок.
+      schema:
+        $ref: '#/components/schemas/Uid'
+      example: ticket-1
+    NextPage:
+      name: page
+      in: query
+      description: Для первой страницы пропустите параметр. Для следующей передайте `page_next` из ответа.
+      schema:
+        type: integer
+        minimum: 1
+      example: 2
+
+  responses:
+    TokenPair:
+      description: Пара токенов для доступа и продления сессии.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TokenPair'
+          example:
+            access: '{{access}}'
+            refresh: '{{refresh}}'
+    Unauthorized:
+      description: Токен доступа отсутствует или отклонён. Проверьте сеанс и при необходимости обновите пару токенов.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: not_authenticated
+            message: Учетные данные не были предоставлены.
+    InvalidRequest:
+      description: Проверьте поля запроса и текущее состояние заявки.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    TooManyRequests:
+      description: Слишком много запросов. Дождитесь окончания указанного времени ожидания.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Повторите запрос через 60 секунд.
+    RequestError:
+      description: |
+        Запрос не выполнен. При ответе 403 проверьте права доступа. При 429 выдержите паузу. После
+        серверного сбоя (5xx) проверьте результат операции перед повтором. Если тело ответа пустое,
+        ориентируйтесь на HTTP-статус.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+  schemas:
+    Uid:
+      type: string
+      minLength: 1
+      description: Идентификатор объекта. Сохраняйте исходную запись, включая ведущие нули.
+    Phone:
+      type: string
+      pattern: '^7[0-9]{10}$'
+      description: Одиннадцать цифр, первая — 7.
+    ServiceDate:
+      type: [string, 'null']
+      description: Дата или дата и время в формате ISO 8601. Возможна запись без смещения часового пояса.
+    Page:
+      type: object
+      description: "Для следующей страницы передайте `page_next` из ответа. При `page_next: null` список закончился."
+      properties:
+        count:
+          type: [integer, 'null']
+          description: Общее число элементов.
+        page:
+          type: [integer, 'null']
+          description: Номер текущей страницы.
+        pages:
+          type: [integer, 'null']
+          description: Общее число страниц.
+        page_size:
+          type: [integer, 'null']
+          description: Размер страницы.
+        page_next:
+          type: [integer, 'null']
+          description: Номер следующей страницы или `null`.
+        page_previous:
+          type: [integer, 'null']
+          description: Номер предыдущей страницы или `null`.
+
+    LoginMethod:
+      type: object
+      required: [auth]
+      properties:
+        auth:
+          type: [string, 'null']
+          enum: [password, sms, null]
+          description: Способ входа для номера телефона. Значение `null` означает, что учётной записи нет.
+    SmsRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, token]
+      properties:
+        phone:
+          $ref: '#/components/schemas/Phone'
+        token:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Токен пройденной капчи для одного запроса кода.
+    SmsResult:
+      type: object
+      properties:
+        ttl:
+          type: [integer, 'null']
+          description: Время до повторного запроса кода в секундах.
+    LoginRequest:
+      type: object
+      description: Передайте номер телефона и одно из двух полей — `code` или `password`.
+      additionalProperties: false
+      required: [phone]
+      oneOf:
+        - title: По СМС
+          type: object
+          description: Для входа по СМС передайте `code` и пропустите `password`.
+          required: [code]
+        - title: По паролю
+          type: object
+          description: Для входа по паролю передайте `password` и пропустите `code`.
+          required: [password]
+      properties:
+        phone:
+          $ref: '#/components/schemas/Phone'
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          writeOnly: true
+          description: Шесть цифр из СМС. Передавайте код строкой, сохраняя нули в начале.
+        password:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
+          description: Пароль в том виде, в котором его ввёл житель.
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh]
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Токен обновления текущей сессии.
+    TokenPair:
+      type: object
+      required: [access, refresh]
+      properties:
+        access:
+          type: string
+          minLength: 1
+          description: Токен доступа к защищённым операциям.
+        refresh:
+          type: string
+          minLength: 1
+          description: Токен для получения следующей пары.
+
+    UserPage:
+      type: object
+      description: Данные текущего пользователя находятся в `results[0]`.
+      allOf:
+        - $ref: '#/components/schemas/Page'
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    User:
+      type: object
+      properties:
+        agreement:
+          $ref: '#/components/schemas/Agreement'
+    Agreement:
+      type: [object, 'null']
+      description: Сведения о соглашении или `null` при его отсутствии.
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор соглашения. Передавайте его в `agreement_id` при принятии.
+        name:
+          type: [string, 'null']
+          description: Название документа.
+        file_link:
+          type: [string, 'null']
+          format: uri
+          description: Ссылка на документ. Перед открытием проверьте, что адрес использует HTTPS.
+        accepted:
+          type: [boolean, 'null']
+          description: Значение `true` подтверждает принятие соглашения.
+    AcceptAgreementRequest:
+      type: object
+      additionalProperties: false
+      required: [agreement_id]
+      properties:
+        agreement_id:
+          $ref: '#/components/schemas/Uid'
+          description: Значение `agreement._uid` из данных пользователя.
+
+    Dashboard:
+      type: object
+      description: Сводка пользователя. Счета возвращаются в массиве `accounts` без разбиения на страницы.
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор пользователя. Идентификаторы его счетов находятся в массиве `accounts`.
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountSummary'
+    AccountSummary:
+      type: object
+      description: Счёт в сводке пользователя.
+      allOf:
+        - $ref: '#/components/schemas/Account'
+      properties:
+        address:
+          type: [string, 'null']
+          description: Адрес счёта одной строкой.
+        is_reserved:
+          type: [boolean, 'null']
+          description: Показывает, зарезервирован ли счёт.
+        is_viewed_reserved:
+          type: [boolean, 'null']
+          description: Показывает, видел ли житель сведения о зарезервированном счёте.
+    Account:
+      type: object
+      description: Данные счёта, помещения и дома.
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор счёта для заголовка, пути и параметров запроса.
+        _type:
+          type: [string, 'null']
+          description: Значение `virtualaccount` обозначает виртуальный счёт, `demoaccount` — демонстрационный.
+        number:
+          type: [string, 'null']
+          description: Номер лицевого счёта. Если он указан, при создании заявки используйте `account_id`. Если номера нет, используйте `virtual_account_id`.
+        role:
+          type: [integer, 'null']
+          description: Роль жителя. 0 — собственник, 1 — доверенное лицо, 2 — гость, 3 — жилец.
+        is_active:
+          type: [boolean, 'null']
+          description: Предлагайте создать заявку только по счёту со значением `true`.
+        tickets_are_viewed:
+          type: [boolean, 'null']
+          description: Значение `false` означает, что житель ещё не просмотрел изменения по заявкам счёта.
+        address_formats:
+          $ref: '#/components/schemas/AddressFormats'
+        premise_number:
+          type: [string, 'null']
+          description: Номер помещения.
+        premise:
+          $ref: '#/components/schemas/Premise'
+        building:
+          $ref: '#/components/schemas/Building'
+        emergency_phone_number:
+          type: [string, 'null']
+          description: Телефон аварийной службы.
+    AddressFormats:
+      type: [object, 'null']
+      description: Представления адреса счёта или дома.
+      properties:
+        all:
+          type: [string, 'null']
+          description: Полный адрес.
+        street_only:
+          type: [string, 'null']
+          description: Краткая запись адреса с названием улицы.
+        starting_with_street:
+          type: [string, 'null']
+          description: Часть адреса начиная с улицы.
+        finishing_with_street:
+          type: [string, 'null']
+          description: Часть адреса до улицы включительно.
+        finishing_with_village:
+          type: [string, 'null']
+          description: Часть адреса до населённого пункта включительно.
+    Premise:
+      type: [object, 'null']
+      description: Помещение, связанное со счётом.
+      properties:
+        _uid:
+          type: [string, 'null']
+          description: Идентификатор помещения.
+        number:
+          type: [string, 'null']
+          description: Номер помещения.
+        type:
+          type: [integer, 'null']
+          description: Код типа помещения.
+        premise_type:
+          type: [integer, 'null']
+          description: Альтернативное поле кода типа помещения.
+        user_premise_name:
+          type: [string, 'null']
+          description: Название, заданное жителем.
+        address:
+          type: [string, 'null']
+          description: Адрес помещения.
+    Building:
+      type: [object, 'null']
+      description: Дом, к которому относится счёт.
+      properties:
+        _uid:
+          type: [string, 'null']
+          description: Идентификатор дома для поля `building_id` при оценке заявки.
+        id:
+          type: [string, 'null']
+          description: Дополнительный идентификатор дома.
+        fias_id:
+          type: [string, 'null']
+          description: Идентификатор адреса в ФИАС.
+        address:
+          type: [string, 'null']
+          description: Адрес дома.
+        address_formats:
+          $ref: '#/components/schemas/AddressFormats'
+        geo_location:
+          type: [array, 'null']
+          description: Координаты дома в порядке [долгота, широта].
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+        type:
+          type: [integer, 'null']
+          description: Код типа объекта. Значения 2 и 4 относятся к гаражам или паркингам.
+        building_type:
+          type: [integer, 'null']
+          description: Дополнительный код типа дома.
+        contact_center_phone:
+          type: [string, 'null']
+          description: Телефон контакт-центра.
+
+    ClassifierPage:
+      type: object
+      description: Страница справочника категорий.
+      allOf:
+        - $ref: '#/components/schemas/Page'
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Classifier'
+    Classifier:
+      type: object
+      description: Узел дерева категорий.
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор для поля `classifier_id`.
+        _type:
+          type: [string, 'null']
+          description: Служебный тип объекта.
+        name:
+          type: [string, 'null']
+          description: Название категории для поля `technical_data`.
+        parent:
+          type: [string, 'null']
+          description: Идентификатор родительской категории или `null` для корневой.
+        level:
+          type: [integer, 'null']
+          minimum: 1
+          description: Уровень в дереве. Отсчёт начинается с 1.
+        is_entrance_required:
+          type: [boolean, 'null']
+          description: Если значение равно `true`, при создании заявки укажите `entrance`. При `false` пропустите поле.
+        is_accident:
+          type: [boolean, 'null']
+          description: Признак аварийной категории.
+        hours:
+          type: [integer, 'null']
+          description: Число часов, указанное для категории.
+        created:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата создания категории.
+        updated:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата обновления категории.
+
+    TicketPage:
+      type: object
+      description: Страница активных или закрытых заявок по счёту.
+      allOf:
+        - $ref: '#/components/schemas/Page'
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+    Ticket:
+      type: object
+      description: Заявка с текущим статусом, перепиской и вложениями.
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор для работы с заявкой, комментариями и статусами.
+        _type:
+          type: [string, 'null']
+          description: Служебный тип объекта.
+        number:
+          type: [string, 'null']
+          description: Номер, который видит житель. Укажите его в первом запросе при отправке оценки.
+        status:
+          type: [integer, 'null']
+          description: |
+            Основные коды статуса заявки. 200 — принята, 202 — ожидает подтверждения выполнения,
+            203 — отклонена, 204 — закрыта. Для остальных значений уточняйте этап по
+            `local_status`.
+        local_status:
+          description: Текущий этап выполнения заявки.
+          anyOf:
+            - $ref: '#/components/schemas/LocalStatus'
+            - type: 'null'
+        classifier_id:
+          type: [string, 'null']
+          description: Идентификатор категории заявки для запроса причин оценки.
+        classifier_name:
+          type: [string, 'null']
+          description: Название категории заявки.
+        description:
+          type: [string, 'null']
+          description: Текст обращения.
+        created:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата создания заявки. При оценке передавайте исходное значение в `created`.
+        updated:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата изменения заявки. При оценке передавайте исходное значение в `closed`.
+        last_status_changed:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата последнего изменения статуса заявки.
+        is_viewed:
+          type: [boolean, 'null']
+          description: При `false` заявка ещё не отмечена как просмотренная.
+        is_liked:
+          type: [boolean, 'null']
+          description: "`null` — житель ещё не оценил работу, `true` — поставил 4 или 5 баллов, `false` — от 1 до 3 баллов."
+        is_commentable:
+          type: [boolean, 'null']
+          description: Показывает, можно ли отправить комментарий к заявке.
+        is_returnable:
+          type: [boolean, 'null']
+          description: Показывает, можно ли вернуть заявку в работу. Проверяйте также её статус и наличие оценки.
+        attachments:
+          $ref: '#/components/schemas/Attachments'
+        comments:
+          type: [array, 'null']
+          description: Переписка по заявке.
+          items:
+            $ref: '#/components/schemas/TicketComment'
+    TicketComment:
+      type: object
+      description: Сообщение в переписке по заявке.
+      properties:
+        _uid:
+          type: [string, 'null']
+          description: Идентификатор сообщения.
+        text:
+          type: [string, 'null']
+          description: Текст комментария.
+        sender:
+          type: [string, 'null']
+          description: Отправитель. `client` — житель, `employee` — сотрудник, `system` — системное сообщение.
+        is_system:
+          type: [boolean, 'null']
+          description: Признак системного сообщения.
+        source_created:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата создания сообщения в UTC.
+        source_updated:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата изменения сообщения в UTC.
+        attachments:
+          $ref: '#/components/schemas/Attachments'
+    StatusPage:
+      type: object
+      description: Страница списка этапов выполнения заявки.
+      allOf:
+        - $ref: '#/components/schemas/Page'
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalStatus'
+    LocalStatus:
+      type: object
+      description: Сведения об этапе выполнения заявки.
+      properties:
+        _uid:
+          type: [string, 'null']
+          description: Идентификатор этапа.
+        _type:
+          type: [string, 'null']
+          description: Служебный тип объекта.
+        name:
+          type: [string, 'null']
+          description: Название этапа для жителя.
+        description:
+          type: [string, 'null']
+          description: Пояснение к этапу.
+        mapping_name:
+          type: [string, 'null']
+          description: Код этапа, например `ticket_in_work`, `ticket_confirmation`, `ticket_closed` или `ticket_canceled`.
+
+    CreateTicketRequest:
+      type: object
+      description: Передайте один идентификатор счёта. Для счёта с номером используйте `account_id`, для счёта без номера — `virtual_account_id`. Укажите `entrance`, только если категория требует номер подъезда.
+      additionalProperties: false
+      required: [classifier_id, technical_data, description]
+      oneOf:
+        - title: Счёт с номером
+          type: object
+          description: Для счёта с номером передайте `account_id`.
+          required: [account_id]
+        - title: Счёт без номера
+          type: object
+          description: Для счёта без номера передайте `virtual_account_id`.
+          required: [virtual_account_id]
+      properties:
+        account_id:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор счёта с заполненным номером.
+        virtual_account_id:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор счёта с пустым номером.
+        classifier_id:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор конечной категории без дочерних узлов.
+        technical_data:
+          type: string
+          description: Название выбранной категории из поля `name`.
+        description:
+          type: string
+          pattern: '^\S(?:[\s\S]*\S)?$'
+          description: Непустое описание заявки. Удалите пробельные символы в начале и конце.
+        entrance:
+          type: string
+          pattern: '^([0-9]{1,3}|Не указан)$'
+          description: Номер подъезда из одной, двух или трёх цифр. Если житель не знает номер, передайте `Не указан`. Поле нужно только для категорий, где подъезд обязателен.
+        attachment_ids:
+          type: array
+          minItems: 1
+          description: Повторите ключ `attachment_ids` для каждого файла. Значение каждого поля — `uid` загруженного файла.
+          items:
+            $ref: '#/components/schemas/Uid'
+    MarkViewedRequest:
+      type: object
+      additionalProperties: false
+      required: [is_viewed]
+      properties:
+        is_viewed:
+          type: boolean
+          const: true
+          description: При значении `true` заявка отмечается как просмотренная.
+    CreateCommentRequest:
+      type: object
+      additionalProperties: false
+      required: [ticket, text, is_commentable, sender]
+      properties:
+        ticket:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор `_uid` заявки, к которой добавляют комментарий.
+        text:
+          type: string
+          pattern: '\S'
+          description: Непустой текст комментария. Сохраняйте исходное форматирование.
+        attachment_ids:
+          type: array
+          minItems: 1
+          description: Повторите ключ `attachment_ids` для каждого файла. Если вложений нет, пропустите поле.
+          items:
+            $ref: '#/components/schemas/Uid'
+        is_commentable:
+          type: boolean
+          const: false
+          description: Для нового комментария передавайте `false`.
+        sender:
+          type: string
+          const: client
+          description: Для комментария жителя передавайте `client`.
+    CloseTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: integer
+          const: 204
+          description: Числовой код закрытия заявки — 204.
+    ReturnTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [text, attachment_ids]
+      properties:
+        text:
+          type: string
+          pattern: '\S'
+          description: Непустое объяснение, почему житель возвращает заявку в работу.
+        attachment_ids:
+          type: array
+          description: Массив идентификаторов загруженных файлов или пустой массив `[]`.
+          items:
+            $ref: '#/components/schemas/Uid'
+
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Байты одного файла. Укажите имя файла в параметре `filename` заголовка `Content-Disposition`.
+    UploadedFile:
+      type: object
+      required: [uid]
+      properties:
+        uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор загруженного файла. Передайте его в `attachment_ids`.
+        name:
+          type: [string, 'null']
+          description: Имя файла.
+        content_type:
+          type: [string, 'null']
+          description: MIME-тип файла.
+    Attachments:
+      type: [array, 'null']
+      description: Файлы, приложенные к заявке или комментарию.
+      items:
+        $ref: '#/components/schemas/Attachment'
+    Attachment:
+      type: object
+      properties:
+        uid:
+          type: [string, 'null']
+          description: Идентификатор выбранного вложения для скачивания файла.
+        _uid:
+          type: [string, 'null']
+          description: Идентификатор вложения для скачивания, если отсутствует `uid`.
+        name:
+          type: [string, 'null']
+          description: Имя файла.
+        content_type:
+          type: [string, 'null']
+          description: MIME-тип файла.
+        created:
+          $ref: '#/components/schemas/ServiceDate'
+          description: Дата добавления вложения.
+
+    RatingReasonPage:
+      type: object
+      description: Страница вариантов причин оценки.
+      allOf:
+        - $ref: '#/components/schemas/Page'
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatingReason'
+    RatingReason:
+      type: object
+      properties:
+        _uid:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор варианта для поля `rating_comment_id`.
+        _type:
+          type: [string, 'null']
+          description: Служебный тип объекта.
+        name:
+          type: [string, 'null']
+          description: Текст причины, который передаётся в поле `comment`.
+        rate:
+          type: [integer, 'null']
+          description: Оценка в баллах, при которой можно выбрать эту причину.
+    RatingRequest:
+      type: object
+      description: Первый шаг оценки. Используйте сведения о закрытой заявке и связанном с ней счёте.
+      additionalProperties: false
+      required:
+        - number
+        - classifier_id
+        - classifier_name
+        - building_id
+        - building_address
+        - created
+        - closed
+        - rated
+        - rate
+        - comment
+        - is_returned
+      properties:
+        number:
+          type: string
+          minLength: 1
+          description: Номер закрытой заявки из поля `number`. Сохраните ведущие нули.
+        classifier_id:
+          type: string
+          description: Идентификатор категории заявки или пустая строка при его отсутствии.
+        classifier_name:
+          type: string
+          const: empty
+          description: Передайте строку `empty`.
+        building_id:
+          type: string
+          description: Идентификатор `building._uid` из данных счёта или пустая строка.
+        building_address:
+          type: string
+          description: Адрес `address` из сводки. Если он отсутствует, используйте `address_formats.all` или пустую строку.
+        created:
+          type: string
+          description: Исходное значение `created` из заявки без преобразования даты.
+        closed:
+          type: string
+          description: Исходное значение `updated` из закрытой заявки без преобразования даты.
+        rated:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}$'
+          description: |
+            Время оценки в UTC без суффикса часового пояса. Дополните миллисекунды нулями слева до
+            шести цифр. Например, для 789 мс дробная часть имеет вид `.000789`.
+        rate:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Оценка жителя. Допустимы целые числа от 1 до 5.
+        comment:
+          type: string
+          description: Название выбранного варианта, свой текст до 250 символов или пустая строка.
+        is_returned:
+          type: boolean
+          description: Передайте значение, противоположное `is_returnable` заявки, даже если житель не возвращал её в работу.
+        rating_comment_id:
+          $ref: '#/components/schemas/Uid'
+          description: Идентификатор выбранной причины для той же категории и оценки. При своём тексте пропустите поле.
+      if:
+        not:
+          required: [rating_comment_id]
+      then:
+        properties:
+          comment:
+            maxLength: 250
+    MarkRatedRequest:
+      type: object
+      description: Второй шаг оценки. Отметьте её результат в заявке после успешной отправки.
+      additionalProperties: false
+      required: [is_liked]
+      properties:
+        is_liked:
+          type: boolean
+          description: Используйте `true` для 4 или 5 баллов и `false` для 1, 2 или 3 баллов.
+
+    ApiError:
+      type: object
+      description: |
+        Состав полей зависит от операции и причины отказа. Ищите код ошибки в `code`,
+        `detail.non_field_errors[0].code` или `detail[0].code`. Текст ошибки может содержать
+        переданные данные. Не сохраняйте его в журналах.
+      properties:
+        code:
+          type: string
+          description: Машинный код ошибки.
+        message:
+          type: string
+          description: Пояснение к ошибке.
+        timeout:
+          type: integer
+          description: Время ожидания в секундах при ограничении частоты запросов.
+        detail:
+          description: Текст ошибки, список ошибок или объект с пояснениями по каждому полю.
+          oneOf:
+            - type: string
+            - $ref: '#/components/schemas/ErrorList'
+            - type: object
+              properties:
+                non_field_errors:
+                  $ref: '#/components/schemas/ErrorList'
+    ErrorList:
+      type: array
+      description: Список ошибок запроса.
+      items:
+        oneOf:
+          - type: string
+          - type: object
+            properties:
+              code:
+                type: string
+                description: Код причины отказа.
+              message:
+                type: string
+                description: Пояснение к ошибке.

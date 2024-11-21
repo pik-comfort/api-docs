@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Как отправить заявку из приложения, передать фотографии и показать ход ремонта. Примеры запросов к API личного кабинета ПИК-Комфорт.">
+  <title>Руководство по API · ПИК-Комфорт</title>
+  <link rel="stylesheet" href="doc.css">
+  <script src="doc.js" defer></script>
+</head>
+<body data-page="guide">
+<a class="skip" href="#content">К содержанию</a>
+<header>
+  <div class="head">
+    <a class="brand" href="index.html"><span>ПИК</span>-Комфорт</a>
+    <span class="divider"></span>
+    <span class="for">Для разработчиков</span>
+    <nav aria-label="Основные разделы">
+      <a href="index.html" aria-current="page">Руководство</a>
+      <a href="reference.html">Методы API</a>
+    </nav>
+    <a class="download" href="openapi.yaml" download>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3"/></svg>
+      OpenAPI
+    </a>
+    <button class="menu" aria-label="Оглавление" aria-controls="toc" aria-expanded="false">
+      <svg width="21" height="21" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M1 4h18M1 10h18M1 16h18"/></svg>
+    </button>
+  </div>
+</header>
+<div class="wrap">
+  <aside id="toc" aria-label="Оглавление">
+    <div class="filter">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.25"/><path d="m11.5 11.5 4.5 4.5"/></svg>
+      <input type="search" id="filter" placeholder="Найти раздел" aria-label="Найти раздел" autocomplete="off" spellcheck="false">
+      <kbd>/</kbd>
+    </div>
+    <nav aria-label="Навигация по странице">
+      <section>
+        <h2>Порядок работы</h2>
+        <a class="item chapter" href="#подготовьте-клиент"><span>01</span>Подготовьте клиент</a>
+        <a class="item chapter" href="#войдите-в-личный-кабинет"><span>02</span>Войдите в личный кабинет</a>
+        <a class="item chapter" href="#покажите-пользовательское-соглашение"><span>03</span>Покажите пользовательское соглашение</a>
+        <a class="item chapter" href="#выберите-счёт"><span>04</span>Выберите счёт</a>
+        <a class="item chapter" href="#найдите-категорию"><span>05</span>Найдите категорию</a>
+        <a class="item chapter" href="#создайте-заявку-с-фотографиями"><span>06</span>Создайте заявку с фотографиями</a>
+        <a class="item chapter" href="#откройте-список-и-переписку"><span>07</span>Откройте список и переписку</a>
+        <a class="item chapter" href="#проверьте-результат-работы"><span>08</span>Проверьте результат работы</a>
+        <a class="item chapter" href="#передайте-оценку"><span>09</span>Передайте оценку</a>
+        <a class="item chapter" href="#обработайте-ошибки"><span>10</span>Обработайте ошибки</a>
+      </section>
+      <p role="status" id="empty" hidden>Совпадений нет</p>
+    </nav>
+  </aside>
+  <main id="content" tabindex="-1">
+    <div class="small-version">Версия 0.1.0</div>
+      <div class="crumb">Руководство <span>/</span> Личный кабинет</div>
+      <article class="guide"><h1 id="заявки-в-личном-кабинете-пик-комфорт">Заявки в личном кабинете ПИК-Комфорт</h1>
+<p>На третьем этаже у лифта погас свет. Житель отправляет через приложение заявку с двумя фотографиями. В переписке он уточняет, где заменить лампу, а после ремонта проверяет освещение и ставит оценку.</p>
+<blockquote id="usage">
+<p><strong>Использование API</strong></p>
+<p>ПИК-Комфорт разрешает разработчикам использовать описанные методы API в своих приложениях. Действуйте с согласия жителя, в пределах его прав и с соблюдением <a href="#%D0%BF%D0%BE%D0%BA%D0%B0%D0%B6%D0%B8%D1%82%D0%B5-%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5-%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5">пользовательского соглашения</a>.</p>
+</blockquote>
+<p>Все данные в примерах вымышлены. В ответах оставлены только поля, которые понадобятся на этом шаге. Перед отправкой запроса подставьте свои значения вместо обозначений в двойных фигурных скобках.</p>
+<h2 id="подготовьте-клиент">Подготовьте клиент</h2>
+<p>Базовый адрес API — <code>https://resident-cabinet-back.pik-software.ru</code>. Сохраняйте завершающий слеш там, где он есть в примерах. Используйте HTTPS с проверкой сертификата. Отключите автоматические перенаправления и повторы запросов, которые меняют данные.</p>
+<p>В <code>User-Agent</code> укажите название и версию приложения, в <code>X-Source</code> — платформу, на которой оно работает. Если передаёте <code>X-User-Meta-Data</code>, запишите сведения о приложении и устройстве в одну строку JSON. Так выглядят заголовки для Android.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">User-Agent: ExampleApp/1.0 (Android)</span>
+<span class="err">X-Source: android</span>
+<span class="err">X-User-Meta-Data: {"appType":"MobileApp","appVersionCode":"1","appVersionName":"1.0","device":"Example Model (1080x2400)","OS":"Android","osVersion":"34","userTimezone":"180"}</span>
+<span class="err">Cache-Control: no-cache, no-store</span></code></pre></div><p>В этом примере <code>osVersion</code> — уровень API Android, а <code>userTimezone</code> — смещение относительно UTC в минутах. В следующих запросах общие заголовки для краткости опущены. Для страницы капчи и скачивания вложений действуют отдельные правила.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Тело запроса</th>
+<th>Значение <code>Content-Type</code></th>
+<th>Как передать поля</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JSON</td>
+<td><code>application/json</code></td>
+<td>Сохраняйте типы данных. Не превращайте числа и логические значения в строки.</td>
+</tr>
+<tr>
+<td>Форма</td>
+<td><code>application/x-www-form-urlencoded</code></td>
+<td>Кодируйте значения формы в UTF-8. Для списка повторяйте ключ, логические значения передавайте как <code>true</code> и <code>false</code>.</td>
+</tr>
+<tr>
+<td>Файл</td>
+<td><code>multipart/form-data</code></td>
+<td>Передайте библиотеке один файл. Она сама выберет разделитель <code>boundary</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Пропускайте поля со значением <code>null</code> и ключи пустых списков в формах. В примерах поля форм показаны до URL-кодирования, чтобы их было проще читать.</p>
+<h2 id="войдите-в-личный-кабинет">Войдите в личный кабинет</h2>
+<h3 id="выберите-способ-входа">Выберите способ входа</h3>
+<p>Дождитесь, пока житель введёт номер телефона и нажмёт кнопку входа. Передайте номер строкой из 11 цифр. Начните с 7, уберите пробелы и знак «+». До получения токенов не отправляйте <code>Authorization</code> и <code>X-Account-Uid</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#getLoginMethod">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">GET /check-status/?phone=70000000000</span></code></pre></div><p>Ответ <code>{&quot;auth&quot;:&quot;sms&quot;}</code> означает вход по коду. Выбирайте следующий шаг по полю <code>auth</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Значение</th>
+<th>Действие</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&quot;sms&quot;</code></td>
+<td>Предложите жителю получить одноразовый код из СМС.</td>
+</tr>
+<tr>
+<td><code>&quot;password&quot;</code></td>
+<td>Покажите форму пароля и сразу перейдите к получению токенов.</td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td>Предложите жителю проверить номер. Для этого номера нет учётной записи, поэтому запрашивать код не нужно.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Если житель изменил номер, определите способ входа заново.</p>
+<h3 id="запросите-код">Запросите код</h3>
+<p>Откройте для жителя страницу <a href="reference.html#getCaptchaPage"><code>GET /captcha/</code></a> без заголовков API. После проверки она передаст токен приложению через <code>window.Android.consumeToken(token)</code> на Android или <code>window.webkit.messageHandlers.ios.postMessage(token)</code> на iOS. Принимайте токен только со страницы капчи, открытой для текущего запроса кода.</p>
+<p>Отправьте форму с тем же номером и полученным токеном.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#requestSmsCode">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /request-sms-password/</span>
+<span class="err">Content-Type: application/x-www-form-urlencoded</span>
+
+<span class="err">phone=70000000000&amp;token={{captcha_token}}</span></code></pre></div><p>Если сервер вернул <code>{&quot;ttl&quot;:60}</code>, покажите, сколько из 60 секунд осталось до повторной отправки. Запрашивайте новый код только по просьбе жителя. Каждый раз показывайте капчу заново.</p>
+<h3 id="получите-токены">Получите токены</h3>
+<p>Для входа по коду передайте шесть цифр строкой, чтобы сохранить ведущие нули.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#login">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/token-jwt/</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"phone":"70000000000","code":"012345"}</span></code></pre></div><p>При входе по паролю передайте поле <code>password</code>, сохранив все введённые пробелы.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#login">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/token-jwt/</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"phone":"70000000000","password":"{{password}}"}</span></code></pre></div><p>Дождитесь ответа с обоими токенами.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span><span class="nt">"access"</span><span class="p">:</span><span class="s2">"{{access}}"</span><span class="p">,</span><span class="nt">"refresh"</span><span class="p">:</span><span class="s2">"{{refresh}}"</span><span class="p">}</span></code></pre></div><p>Сохраните оба токена в защищённом хранилище устройства. При обращении к защищённым методам передавайте <code>Authorization: Bearer {{access}}</code>. При выходе удаляйте токены и локальные данные сеанса.</p>
+<h3 id="когда-обновлять-сеанс">Когда обновлять сеанс</h3>
+<p>Если защищённый метод вернул HTTP 401, запросите обновление токенов. Передайте прежний <code>access</code> в заголовке и <code>refresh</code> в JSON.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#refreshTokens">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/token-jwt/refresh/</span>
+<span class="err">Authorization: Bearer {{access}}</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"refresh":"{{refresh}}"}</span></code></pre></div><p>Замените сразу оба токена. Если несколько запросов одновременно получили 401, обновите пару только один раз. Перед повтором убедитесь, что выбранный счёт и действие всё ещё доступны. Повторите исходный запрос с новым <code>access</code> не более одного раза.</p>
+<p>Не запускайте эту процедуру при ошибках входа или обновления токенов. Если сервер отклонил <code>refresh</code> как недействительный, завершите сеанс и предложите войти заново. При временном сетевом сбое сохраните токены.</p>
+<h2 id="покажите-пользовательское-соглашение">Покажите пользовательское соглашение</h2>
+<p>После входа выполните <a href="reference.html#getUserAgreement"><code>GET /api/v1/user-list/</code></a> и проверьте <code>results[0].agreement</code>. Если <code>agreement: null</code> или <code>accepted: true</code>, переходите к выбору счёта.</p>
+<p>Если житель ещё не принял соглашение, покажите название из <code>name</code> и ссылку из <code>file_link</code>. Проверьте, что документ доступен жителю по HTTPS. Если открыть его не удалось, не отправляйте запрос о принятии соглашения.</p>
+<p>Дождитесь, пока житель ознакомится с документом и явно подтвердит согласие. Передайте <code>_uid</code> именно этой версии соглашения. В примере <code>_uid</code> равен <code>agreement-1</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#acceptUserAgreement">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/v1/user-list/accept-user-agreement/</span>
+<span class="err">Content-Type: application/x-www-form-urlencoded</span>
+
+<span class="err">agreement_id=agreement-1</span></code></pre></div><p>Если к моменту отправки появилось другое соглашение, покажите новый документ и снова запросите согласие.</p>
+<h2 id="выберите-счёт">Выберите счёт</h2>
+<p>Выполните <a href="reference.html#getDashboard"><code>GET /api/v25/aggregate/dashboard/</code></a>. Покажите жителю адреса и номера счетов из <code>accounts</code>. Поле <code>_uid</code> самой сводки относится к пользователю. Для работы с заявками нужен <code>_uid</code> выбранного счёта из <code>accounts</code>.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"accounts"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"account-1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"number"</span><span class="p">:</span><span class="w"> </span><span class="s2">"00001234"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"address"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ул. Примерная, д. 1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"building"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"building-1"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"is_active"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"tickets_are_viewed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre></div><p>Теперь передавайте идентификатор выбранного счёта в заголовке <code>X-Account-Uid</code>. Первый запрос с этим заголовком открывает карточку счёта.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#getAccount">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">GET /api/v25/aggregate/accounts/account-1/?filter_house_meters=true</span>
+<span class="err">Authorization: Bearer {{access}}</span>
+<span class="err">X-Account-Uid: account-1</span></code></pre></div><p>Если житель переключился на другой адрес, проверьте, к какому счёту относится открытая заявка. В заголовке, пути и параметрах запроса должен быть указан один и тот же счёт. Создать заявку можно только по активному счёту (<code>is_active: true</code>).</p>
+<p>Для списка и для новой заявки нужен <code>_uid</code> выбранного счёта. Передайте его в одном из двух полей. Какое поле выбрать, зависит от операции.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Операция</th>
+<th>Когда передать <code>virtual_account_id</code></th>
+<th>В остальных случаях</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Запрос списка</td>
+<td>У счёта <code>_type</code> равен <code>&quot;virtualaccount&quot;</code></td>
+<td><code>account_id</code> в строке запроса</td>
+</tr>
+<tr>
+<td>Создание заявки</td>
+<td>Номер лицевого счёта <code>number</code> пуст</td>
+<td><code>account_id</code> в форме</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="найдите-категорию">Найдите категорию</h2>
+<p>Выполните <a href="reference.html#listClassifiers"><code>GET /api/v1/user-classifier-list/</code></a>. Категории приходят плоским списком. Для заявки о лампе у лифта житель выбирает «Подъезд», затем «Освещение».</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"page_next"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"_uid"</span><span class="p">:</span><span class="s2">"section-1"</span><span class="p">,</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"Подъезд"</span><span class="p">,</span><span class="nt">"parent"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"level"</span><span class="p">:</span><span class="mi">1</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"_uid"</span><span class="p">:</span><span class="s2">"light-1"</span><span class="p">,</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"Освещение"</span><span class="p">,</span><span class="nt">"parent"</span><span class="p">:</span><span class="s2">"section-1"</span><span class="p">,</span><span class="nt">"level"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"is_entrance_required"</span><span class="p">:</span><span class="kc">true</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre></div><p>Пока <code>page_next</code> содержит число, передавайте его в параметре <code>page</code> следующего запроса. Дождитесь <code>page_next: null</code> и только потом стройте дерево категорий. Дочерние категории могут оказаться на другой странице.</p>
+<p>У корневых категорий <code>parent: null</code> и <code>level: 1</code>. Чтобы найти родителя, сопоставьте <code>parent</code> дочерней категории с <code>_uid</code> родительской. Номер уровня у дочерней категории на единицу больше, чем у родительской. Для заявки выберите категорию, у которой нет подкатегорий.</p>
+<p>У «Освещения» указано <code>is_entrance_required: true</code>. Спросите номер подъезда. Передайте от одной до трёх цифр или строку <code>Не указан</code>, если житель не знает номер. Если у категории <code>is_entrance_required: false</code>, не передавайте <code>entrance</code>.</p>
+<h2 id="создайте-заявку-с-фотографиями">Создайте заявку с фотографиями</h2>
+<h3 id="загрузите-файлы">Загрузите файлы</h3>
+<p>Для двух фотографий понадобятся два запроса <a href="reference.html#uploadAttachment"><code>POST /attachment-file/file-upload/</code></a>. В каждом запросе <code>multipart/form-data</code> передайте одну часть <code>file</code> с именем файла и его содержимым.</p>
+<p>В ответ на первую загрузку сервер вернёт идентификатор фотографии.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span><span class="nt">"uid"</span><span class="p">:</span><span class="s2">"photo-1"</span><span class="p">,</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"lamp.jpg"</span><span class="p">,</span><span class="nt">"content_type"</span><span class="p">:</span><span class="s2">"image/jpeg"</span><span class="p">}</span></code></pre></div><p>У второй фотографии <code>uid</code> равен <code>photo-2</code>. В заявку можно включать только <code>uid</code> файлов, загруженных в текущем сеансе. Если для какого-то файла сервер не вернул <code>uid</code>, предложите жителю проверить файл или убрать его из заявки до отправки.</p>
+<h3 id="отправьте-заявку">Отправьте заявку</h3>
+<p>Передайте <code>_uid</code> выбранной категории в <code>classifier_id</code>, её <code>name</code> — в <code>technical_data</code>, а непустой текст жителя — в <code>description</code>. Удалите пробелы по краям описания. Каждый <code>uid</code> загруженного файла передайте отдельным полем <code>attachment_ids</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#createTicket">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/v6/ticket-list/</span>
+<span class="err">X-Account-Uid: account-1</span>
+<span class="err">Content-Type: application/x-www-form-urlencoded</span>
+
+<span class="err">account_id=account-1&amp;classifier_id=light-1&amp;technical_data=Освещение&amp;entrance=2&amp;description=Не горит свет на третьем этаже.&amp;attachment_ids=photo-1&amp;attachment_ids=photo-2</span></code></pre></div><p>Сохраните из ответа два значения — <code>_uid</code> и <code>number</code>.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ticket-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"number"</span><span class="p">:</span><span class="w"> </span><span class="s2">"000045"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"classifier_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"light-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"created"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T09:00:00.000000"</span>
+<span class="p">}</span></code></pre></div><p>Жителю покажите номер заявки «000045». Он понадобится и при отправке оценки. Для остальных действий храните вместе идентификаторы счёта <code>account-1</code> и заявки <code>ticket-1</code>. На разных счетах номера заявок могут совпадать.</p>
+<h2 id="откройте-список-и-переписку">Откройте список и переписку</h2>
+<h3 id="найдите-заявку">Найдите заявку</h3>
+<p>Запросите активные заявки выбранного счёта.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#listTickets">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">GET /api/v6/ticket-list/?account_id=account-1&amp;is_active=true&amp;page=1&amp;page_size=10</span></code></pre></div><p>Для закрытых заявок передайте <code>is_active=false</code>. Чтобы обновить одну заявку, найдите её по <code>_uid</code> в <code>results</code>. Если её нет на первой странице, переходите по <code>page_next</code>, сохраняя остальные параметры запроса. Если заявка успела сменить статус, проверьте и второй список.</p>
+<p>Сотрудник управляющей компании спрашивает, где нет света — у лифта или на лестнице. Его вопрос появится в поле <code>comments</code> заявки.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"page"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"page_next"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ticket-1"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"number"</span><span class="p">:</span><span class="w"> </span><span class="s2">"000045"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"is_viewed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"is_commentable"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"attachments"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"uid"</span><span class="p">:</span><span class="s2">"photo-1"</span><span class="p">},{</span><span class="nt">"uid"</span><span class="p">:</span><span class="s2">"photo-2"</span><span class="p">}],</span>
+<span class="w">      </span><span class="nt">"comments"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"comment-1"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"sender"</span><span class="p">:</span><span class="w"> </span><span class="s2">"employee"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Света нет у лифта или на лестнице?"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"source_created"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T09:15:00"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"source_updated"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T09:15:00"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"attachments"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span></code></pre></div><h3 id="отметьте-просмотр-списка-и-отдельной-заявки">Отметьте просмотр списка и отдельной заявки</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Что увидел житель</th>
+<th>Когда отправить</th>
+<th>Запрос</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Список заявок счёта</td>
+<td>У счёта <code>tickets_are_viewed: false</code></td>
+<td><a href="reference.html#markAccountTicketsViewed"><code>GET /api/v25/aggregate/accounts/account-1/tickets-mark-viewed/</code></a> без тела</td>
+</tr>
+<tr>
+<td>Отдельную заявку</td>
+<td>У заявки <code>is_viewed: false</code></td>
+<td><a href="reference.html#markTicketViewed"><code>PATCH /api/v6/ticket-list/ticket-1/</code></a> с формой <code>is_viewed=true</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Оба запроса меняют данные.</strong> Метод <code>tickets-mark-viewed</code> использует HTTP GET, но отмечает просмотр сразу для всего счёта. Не вызывайте его при фоновой загрузке и не повторяйте автоматически после обрыва связи.</p>
+<h3 id="покажите-сообщения-и-файлы">Покажите сообщения и файлы</h3>
+<p>Сообщения находятся в <code>comments</code>. По полю <code>sender</code> можно отличить ответ жителя (<code>client</code>) от ответа сотрудника (<code>employee</code>). Отсортируйте сообщения по возрастанию <code>source_updated</code>. Рядом с сообщением покажите время из <code>source_created</code>. Если его нет, возьмите <code>source_updated</code>.</p>
+<p>Фотографии и другие файлы находятся в <code>attachments</code> самой заявки или комментария. Для скачивания возьмите <code>uid</code> вложения, а если его нет — <code>_uid</code>. Используйте только идентификаторы вложений, загруженных или полученных в текущем сеансе. Передайте действующий <code>access</code> в параметре <code>token</code>. Общие заголовки API для этого запроса не нужны.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#downloadAttachment">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">GET /attachments/photo-1?token={{access}}</span></code></pre></div><p><strong>Ссылка на файл содержит токен доступа.</strong> Сформируйте её перед самым скачиванием и получите файл внутри приложения. Не сохраняйте ссылку в журналах, аналитике или истории браузера. Если житель решит поделиться вложением, передайте другому приложению сам файл. После HTTP 401 обновите сеанс и сформируйте ссылку заново.</p>
+<h3 id="ответьте-сотруднику">Ответьте сотруднику</h3>
+<p>Если у заявки <code>is_commentable: true</code>, покажите поле ответа. В <code>ticket</code> передайте <code>_uid</code> заявки, а в <code>text</code> — непустой текст сообщения. В форме комментария всегда указывайте <code>sender=client</code> и <code>is_commentable=false</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#addTicketComment">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/v4/ticketcomment-list/</span>
+<span class="err">Content-Type: application/x-www-form-urlencoded</span>
+
+<span class="err">ticket=ticket-1&amp;text=У лифта на третьем этаже.&amp;sender=client&amp;is_commentable=false</span></code></pre></div><p>Чтобы приложить фотографии к ответу, загрузите их и добавьте в форму <code>attachment_ids</code> для каждого нового файла. После отправки обновите заявку. Перед следующим сообщением снова проверьте <code>is_commentable</code>.</p>
+<h2 id="проверьте-результат-работы">Проверьте результат работы</h2>
+<p>Чтобы показать ход работ, выполните <a href="reference.html#listTicketStatuses"><code>GET /api/v1/ticketlocalstatus-list/?ticket_id=ticket-1</code></a> и загрузите все страницы по <code>page_next</code>. Название текущего этапа и пояснение возьмите из <code>local_status.name</code> и <code>local_status.description</code>. Какие действия доступны жителю, проверяйте по последним данным самой заявки.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>status</code> заявки</th>
+<th>Что показать жителю</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Заявка принята в обработку.</td>
+</tr>
+<tr>
+<td><code>202</code></td>
+<td>Работа выполнена, можно проверить результат.</td>
+</tr>
+<tr>
+<td><code>203</code></td>
+<td>Заявка отклонена. Покажите пояснение, если оно есть.</td>
+</tr>
+<tr>
+<td><code>204</code></td>
+<td>Заявка закрыта. Проверьте, доступна ли оценка.</td>
+</tr>
+<tr>
+<td>Другое значение или <code>null</code></td>
+<td>Используйте название из <code>local_status</code> или подпись «В работе».</td>
+</tr>
+</tbody>
+</table></div>
+<p>Сотрудник сообщил, что заменил лампу у лифта. При следующем запросе списка в заявке появились такие поля.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ticket-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">202</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"local_status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"mapping_name"</span><span class="p">:</span><span class="s2">"ticket_confirmation"</span><span class="p">,</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"Выполнена"</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"is_returnable"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"is_liked"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="p">}</span></code></pre></div><p>Предложите жителю проверить свет у лифта и выбрать <strong>одно</strong> действие. Если <code>is_liked</code> уже содержит <code>true</code> или <code>false</code>, скройте кнопки закрытия и возврата. При <code>is_liked: null</code> проверьте условия в таблице.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Условия</th>
+<th>Доступные действия</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code> равен 202 или 204, <code>is_returnable: true</code> и <code>local_status.mapping_name</code> отличается от <code>ticket_closed</code> и <code>ticket_canceled</code></td>
+<td>Закрыть или вернуть в работу</td>
+</tr>
+<tr>
+<td><code>status: 202</code> и <code>is_returnable: false</code></td>
+<td>Только закрыть</td>
+</tr>
+<tr>
+<td>Другие сочетания</td>
+<td>Ни одно из этих действий</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="свет-появился">Свет появился</h3>
+<p>Когда житель подтвердит, что свет появился, отправьте запрос на закрытие.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#closeTicket">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">PATCH /api/v6/ticket-list/ticket-1/close/</span>
+<span class="err">Authorization: Bearer {{access}}</span>
+<span class="err">X-Account-Uid: account-1</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"status":204}</span></code></pre></div><p>Число <code>204</code> в теле обозначает статус заявки. Код HTTP-ответа проверяйте отдельно.</p>
+<h3 id="света-по-прежнему-нет">Света по-прежнему нет</h3>
+<p>Если возврат доступен, попросите жителя описать причину. Для новой фотографии получите <code>uid</code> загрузки, например <code>photo-3</code>. В JSON передайте идентификаторы файлов массивом <code>attachment_ids</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#returnTicket">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">PATCH /api/v6/ticket-list/ticket-1/return/</span>
+<span class="err">Authorization: Bearer {{access}}</span>
+<span class="err">X-Account-Uid: account-1</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"text":"У лифта всё ещё темно.","attachment_ids":["photo-3"]}</span></code></pre></div><p>После закрытия или возврата снова запросите список. Пока сервер не подтвердил новое состояние заявки, не предлагайте повторить действие или оценить работу.</p>
+<h2 id="передайте-оценку">Передайте оценку</h2>
+<p>Житель подтвердил, что лампа снова горит. Найдите <code>ticket-1</code> в списке закрытых заявок.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"_uid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ticket-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"number"</span><span class="p">:</span><span class="w"> </span><span class="s2">"000045"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"classifier_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"light-1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">204</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"local_status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"mapping_name"</span><span class="p">:</span><span class="s2">"ticket_closed"</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"is_liked"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"is_returnable"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"created"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T09:00:00.000000"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"updated"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T12:20:00.000000"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"last_status_changed"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-15T12:20:00"</span>
+<span class="p">}</span></code></pre></div><p>Предлагайте оценить работу, если у заявки <code>status: 204</code> и <code>is_liked: null</code>. В этом примере приложение проверяет две даты — <code>updated</code> и <code>last_status_changed</code>. Оно показывает форму, если с каждой из полученных дат прошло меньше четырёх суток. Если нет обеих дат или хотя бы одну из них не удаётся прочитать, отложите показ формы.</p>
+<h3 id="выберите-причину">Выберите причину</h3>
+<p>Житель выбирает оценку от 1 до 5 баллов. Допустимы только целые числа. Запросите причины оценки для категории заявки через <a href="reference.html#listRatingReasons"><code>GET /api/v1/rating-comment-list/?classifier_id=light-1</code></a>. Загрузите все страницы по <code>page_next</code> и покажите только те варианты, у которых <code>rate</code> совпадает с оценкой.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span><span class="nt">"page_next"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"results"</span><span class="p">:[{</span><span class="nt">"_uid"</span><span class="p">:</span><span class="s2">"reason-1"</span><span class="p">,</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"Быстро устранили проблему"</span><span class="p">,</span><span class="nt">"rate"</span><span class="p">:</span><span class="mi">5</span><span class="p">}]}</span></code></pre></div><h3 id="сохраните-оценку">Сохраните оценку</h3>
+<p>Житель поставил пять баллов и выбрал «Быстро устранили проблему». Отправьте оценку вместе с номером заявки и данными лицевого счёта.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#submitTicketRating">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">POST /api/v1/ticket-rating-list/</span>
+<span class="err">Authorization: Bearer {{access}}</span>
+<span class="err">X-Account-Uid: account-1</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{</span>
+<span class="err">  "number": "000045",</span>
+<span class="err">  "classifier_id": "light-1",</span>
+<span class="err">  "classifier_name": "empty",</span>
+<span class="err">  "building_id": "building-1",</span>
+<span class="err">  "building_address": "ул. Примерная, д. 1",</span>
+<span class="err">  "created": "2026-04-15T09:00:00.000000",</span>
+<span class="err">  "closed": "2026-04-15T12:20:00.000000",</span>
+<span class="err">  "rated": "2026-04-15T12:21:00.000000",</span>
+<span class="err">  "rate": 5,</span>
+<span class="err">  "comment": "Быстро устранили проблему",</span>
+<span class="err">  "is_returned": true,</span>
+<span class="err">  "rating_comment_id": "reason-1"</span>
+<span class="err">}</span></code></pre></div><div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Откуда взять значения</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>number</code>, <code>classifier_id</code></td>
+<td>Возьмите из закрытой заявки. Для <code>classifier_name</code> в примере передайте строку <code>&quot;empty&quot;</code>.</td>
+</tr>
+<tr>
+<td><code>building_id</code>, <code>building_address</code></td>
+<td>Возьмите из <code>building._uid</code> и <code>address</code> счёта заявки. Если <code>address</code> отсутствует, используйте <code>address_formats.all</code>.</td>
+</tr>
+<tr>
+<td><code>created</code>, <code>closed</code></td>
+<td>В <code>created</code> скопируйте дату создания заявки, в <code>closed</code> — значение <code>updated</code> из закрытой заявки. Сохраните исходный формат обеих дат.</td>
+</tr>
+<tr>
+<td><code>rated</code></td>
+<td>Время отправки оценки в UTC. В примере к миллисекундам слева добавлены нули, чтобы получилось шесть цифр.</td>
+</tr>
+<tr>
+<td><code>comment</code>, <code>rating_comment_id</code></td>
+<td>Для причины из списка передайте её название и <code>_uid</code>. Если житель написал свой текст, передайте до 250 символов в <code>comment</code> и пропустите <code>rating_comment_id</code>.</td>
+</tr>
+<tr>
+<td><code>is_returned</code></td>
+<td>Возьмите значение, противоположное <code>is_returnable</code> закрытой заявки. По этому полю нельзя узнать, возвращал ли житель заявку в работу.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="обновите-отметку-в-заявке">Обновите отметку в заявке</h3>
+<p>После успешного сохранения оценки отправьте форму для той же заявки и счёта. Для четырёх и пяти баллов передайте <code>true</code>, для одного, двух и трёх — <code>false</code>.</p>
+<div class="snippet"><div class="bar"><span>HTTP</span><a href="reference.html#markTicketRated">Метод ↗</a><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="err">PATCH /api/v6/ticket-list/ticket-1/rate/</span>
+<span class="err">Content-Type: application/x-www-form-urlencoded</span>
+
+<span class="err">is_liked=true</span></code></pre></div><p>Если второй запрос завершился ошибкой, обновите заявку. Не отправляйте сохранённую оценку повторно.</p>
+<h2 id="обработайте-ошибки">Обработайте ошибки</h2>
+<p>Сначала проверьте HTTP-статус. Поле <code>detail</code> может быть строкой, объектом или массивом. Ищите код ошибки в <code>code</code>, <code>detail.non_field_errors[0].code</code> или <code>detail[0].code</code>. Например, если житель исчерпал дневной лимит заявок, сервер может вернуть такой ответ.</p>
+<div class="snippet"><div class="bar"><span>JSON</span><button type="button" class="copy" title="Скопировать пример">Скопировать</button></div><pre><code><span class="p">{</span><span class="nt">"detail"</span><span class="p">:{</span><span class="nt">"non_field_errors"</span><span class="p">:[{</span><span class="nt">"code"</span><span class="p">:</span><span class="s2">"ticket_limit_per_day_exceeded"</span><span class="p">}]}}</span></code></pre></div><div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ситуация</th>
+<th>Действие клиента</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP 400 при запросе кода</td>
+<td>Снова покажите капчу и получите новый токен для следующего запроса.</td>
+</tr>
+<tr>
+<td>HTTP 400 или 401 при входе</td>
+<td>Предложите проверить данные. При <code>authorization</code> сообщите, что войти с этими данными не удалось.</td>
+</tr>
+<tr>
+<td>HTTP 401 у защищённого метода</td>
+<td>Обновите сеанс. Для скачивания файла также замените токен в адресе.</td>
+</tr>
+<tr>
+<td>HTTP 400 с <code>ticket_limit_per_day_exceeded</code></td>
+<td>Сообщите, что дневной лимит заявок исчерпан. Сохраните введённый текст в открытой форме.</td>
+</tr>
+<tr>
+<td>HTTP 400 при возврате или оценке</td>
+<td>Обновите заявку и снова проверьте доступность действия.</td>
+</tr>
+<tr>
+<td>HTTP 404 при запросе следующей страницы заявок</td>
+<td>Завершите загрузку списка.</td>
+</tr>
+<tr>
+<td>HTTP 406 при запросе кода</td>
+<td>Прочитайте <code>timeout</code> и покажите оставшееся время ожидания в секундах.</td>
+</tr>
+<tr>
+<td>HTTP 429</td>
+<td>Приостановите запросы, учитывайте указанное время ожидания и дождитесь нового действия жителя.</td>
+</tr>
+<tr>
+<td>HTTP 5xx, обрыв связи или таймаут</td>
+<td>Сообщите о временном сбое. Перед повтором проверьте, что произошло на сервере.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Если связь оборвалась после отправки заявки</strong>, обновите список и предложите жителю проверить последние обращения. Заявка могла сохраниться, и повторная отправка создаст дубликат. Обновляйте список и после изменений, на которые сервер ответил 2xx без тела. После входа переходите к следующему шагу, только когда получите оба токена. После загрузки файла дождитесь его <code>uid</code>.</p>
+<p>В ответе с ошибкой могут оказаться данные из запроса. Объясните жителю, что произошло, своими словами. Не записывайте в журналы телефоны, пароли, коды, токены, полные адреса запросов и содержимое заявок.</p>
+</article>
+      <a class="next" href="reference.html">Открыть справочник методов <span>→</span></a>
+  </main>
+  <aside class="extra" aria-label="Справка">
+    <div class="version"><i></i> Версия 0.1.0</div>
+    <h2>Базовый адрес</h2>
+    <div class="host"><code>https://resident-cabinet-back.pik-software.ru</code><button class="copy" type="button" title="Скопировать адрес">Скопировать</button></div>
+    <h2>Быстрый переход</h2>
+      <a href="reference.html#getLoginMethod">Способ входа <span>↗</span></a>
+      <a href="reference.html#getDashboard">Счета жителя <span>↗</span></a>
+      <a href="reference.html#listTickets">Список заявок <span>↗</span></a>
+      <a href="reference.html#createTicket">Создание заявки <span>↗</span></a>
+      <a href="reference.html#uploadAttachment">Загрузка файла <span>↗</span></a>
+      <a href="reference.html#submitTicketRating">Оценка работы <span>↗</span></a>
+    <a class="spec" href="openapi.yaml" download>Скачать OpenAPI 3.1.0<small>YAML · Методов 23</small></a>
+  </aside>
+</div>
+<div id="announce" class="sr" role="status"></div>
+</body>
+</html>
